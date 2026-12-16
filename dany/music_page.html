@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Luna Acapellas</title><style>
+:root{--bg:#f3f4f8;--card:#fff;--ink:#1b1f2e;--soft:#646b80;--line:#dcdfe9;--on:#4b55c4;--onink:#fff;--tint:#e6e8fa}
+@media(prefers-color-scheme:dark){:root{--bg:#10131f;--card:#1a1e2d;--ink:#e9ebf5;--soft:#989fb6;--line:#2a3044;--on:#a9b1ff;--onink:#12152a;--tint:#242a45}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,sans-serif;padding-bottom:240px}
+main,.bar>div{max-width:680px;margin:0 auto;padding:0 16px}
+h1{font-size:24px;margin:22px 0 10px}
+header{position:sticky;top:0;background:var(--bg);z-index:2;padding:6px 0 10px}
+form{display:flex;gap:8px}
+input[type=search]{flex:1;min-width:0;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 16px;cursor:pointer}
+button.main{background:var(--on);border-color:var(--on);color:var(--onink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+nav{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+nav button{flex:none;border-radius:22px}nav button[aria-pressed=true]{background:var(--tint);border-color:var(--on);font-weight:600}
+.note{color:var(--soft);margin:12px 0}
+.acts{display:flex;gap:8px;margin:6px 0 12px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.song{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;background:none;border:0;border-radius:10px;padding:9px 4px}
+.song img{flex:none;width:80px;height:45px;object-fit:cover;border-radius:7px;background:var(--line)}
+.song em{flex:none;width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--on);display:grid;place-items:center;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}.song span{min-width:0}.song b{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+small{color:var(--soft);font-variant-numeric:tabular-nums}
+li.now{background:var(--tint);border-radius:10px}li.now b{color:var(--on);font-weight:650}
+@media(hover:hover){.song:hover{background:var(--tint)}}
+.add{flex:none;width:44px;padding:0;font-size:22px;background:none;border:0;color:var(--on)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+#disco[aria-pressed=true],#colors button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--onink);font-weight:600}#colors{overflow-x:auto}#colors button{flex:none;min-height:40px;padding:6px 12px;text-transform:capitalize}#msg{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:8px}.ctl label{flex:1;display:flex;gap:10px;align-items:center;min-width:0;color:var(--soft);font-size:14px}
+.ctl input{flex:1;min-width:0;height:32px;accent-color:var(--on)}
+</style></head><body><main><h1>Acapellas</h1>
+<header><form id="f"><input id="q" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"><button class="main">Search</button></form>
+<nav><button id="t-list" aria-pressed="true">My playlist</button><button id="t-found" aria-pressed="false" hidden>YouTube</button><button id="t-quran" aria-pressed="false">Quran</button><button id="t-sounds" aria-pressed="false">Sounds</button><button id="t-next" aria-pressed="false">Up next</button></nav></header>
+<div class="acts" id="acts"><button id="all">Play all</button><button id="shuffle">Shuffle</button></div>
+<p class="note" id="note" role="status">Loading your playlist...</p><ul id="songs"></ul></main>
+<div class="bar"><div><div id="msg" role="status">Connecting...</div><div class="ctl"><button id="stop">Stop</button><button id="next">Next</button><button id="disco" aria-pressed="false">Disco</button>
+<label>Volume<input id="v" type="range" min="0" max="21"></label></div><div class="ctl" id="colors" hidden></div></div></div>
+<script>
+const $=i=>document.getElementById(i);const sounds=[['rain','Rain'],['ocean','Ocean waves'],['stream','Stream'],['wind','Howling wind'],['fire','Campfire'],['birds','Birds'],['crickets','Night crickets'],['white','White noise'],['brown','Brown noise (deeper)']].map(([k,t],i)=>({id:'sound-'+k,n:i+1,title:t,url:'/nature?kind='+k}));let tab='list',quran=[],list=[],found=[],now={next:[]},asked='',searching=false,drag=false,noteTimer=0,flash='';
+const post=async(u,b)=>{try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok)throw 0}catch(e){say("That didn't work, try again")}refresh()};
+const say=t=>{flash=t;clearTimeout(noteTimer);noteTimer=setTimeout(()=>{flash='';draw()},3000);draw()};
+const len=s=>s?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+const plain=s=>s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu,'');
+let drawn='';
+function draw(){const typed=plain($('q').value).split(' ').filter(Boolean);
+ const mine=list.filter(s=>typed.every(w=>plain(s.title).includes(w)));
+ const rows=tab==='list'?mine:tab==='quran'?quran:tab==='sounds'?sounds:tab==='found'?found:now.next;
+ $('note').textContent=flash||(tab==='list'?(typed.length?(mine.length?mine.length+' in your playlist. Press Search to look on YouTube too.':'Not in your playlist. Press Search to look on YouTube.'):list.length+' songs. Tap one to play it on Luna.')
+  :tab==='sounds'?'Nature sounds and white noise, no music. They stop after an hour.'
+  :tab==='quran'?'Recited by Mishary Alafasy. Tap a surah to play it on Luna.'
+  :tab==='found'?(searching?'Searching YouTube...':found.length?'Only titles marked acapella or vocals only.':'No vocals-only version found for "'+asked+'".')
+  :rows.length?'These play after the current song.':'Nothing queued. Tap + on a song to add it.');
+ $('acts').hidden=tab!=='list'||typed.length>0;
+ for(const t of['list','found','quran','sounds','next'])$('t-'+t).setAttribute('aria-pressed',tab===t);
+ const key=JSON.stringify([tab,rows.map(s=>s.id),now.id]);if(key===drawn)return;drawn=key;
+ $('songs').replaceChildren(...rows.map(s=>{const li=document.createElement('li');if(s.id===now.id&&tab!=='next')li.className='now';
+  const b=document.createElement('button');b.className='song';let i;if(s.n){i=document.createElement('em');i.textContent=s.n==='kursi'?'\u2605':s.n}else{i=new Image();i.loading='lazy';i.alt='';i.src='https://i.ytimg.com/vi/'+s.id+'/mqdefault.jpg'}
+  const x=document.createElement('span'),t=document.createElement('b'),m=document.createElement('small');t.textContent=s.title;m.textContent=len(s.seconds);x.append(t,m);b.append(i,x);
+  b.onclick=()=>{$('msg').textContent='Loading: '+s.title;post(s.url||s.n?s.url||'/recite?n='+s.n:'/pick',{id:s.id,then:tab==='list'})};li.append(b);
+  if(tab!=='next'&&!s.n){const a=document.createElement('button');a.className='add';a.textContent='+';a.setAttribute('aria-label','Add to up next: '+s.title);a.onclick=()=>{post('/add',{id:s.id});say('Added to up next')};li.append(a)}
+  return li}))}
+async function refresh(){try{now=await(await fetch('/now')).json();$('msg').textContent=now.msg;$('next').disabled=!now.next.length;$('stop').disabled=!now.busy;if(!drag)$('v').value=now.volume}
+ catch(e){$('msg').textContent="Can't reach Dany"}draw()}
+async function songs(){try{list=await(await fetch('/songs')).json()}catch(e){}draw()}
+$('f').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();
+ if(/^https?:/.test(q)){post('/play',{query:q});return}
+ asked=q;found=[];searching=true;tab='found';$('t-found').hidden=false;draw();
+ try{const r=await fetch('/search?q='+encodeURIComponent(q));if(!r.ok)throw 0;const got=await r.json();if(asked!==q)return;found=got;searching=false}catch(e){if(asked!==q)return;searching=false;say("YouTube didn't answer, try again")}draw()};
+$('q').oninput=()=>{tab='list';draw()};
+for(const t of['list','found','quran','sounds','next'])$('t-'+t).onclick=()=>{tab=t;draw();scrollTo(0,0)};
+$('all').onclick=()=>post('/playlist');$('shuffle').onclick=()=>post('/playlist?shuffle=1');
+$('stop').onclick=()=>post('/stop');$('next').onclick=()=>post('/next');
+$('v').oninput=()=>drag=true;$('v').onchange=async()=>{await post('/volume?v='+$('v').value);drag=false};
+fetch('/surahs').then(r=>r.json()).then(a=>{quran=[{id:'kursi',n:'kursi',title:'Ayat al-Kursi'},...a.map((t,i)=>({id:'surah'+(i+1),n:i+1,title:t}))];draw()}).catch(()=>{});
+let party={on:false,colors:'',choices:[]};
+const show=d=>{party=d;$('disco').setAttribute('aria-pressed',d.on);$('colors').hidden=!d.on;
+ const key=d.choices.join();if($('colors').dataset.key!==key){$('colors').dataset.key=key;$('colors').replaceChildren(...['',...d.choices].map(c=>{const b=document.createElement('button');b.textContent=c||'mix';b.dataset.c=c;b.onclick=()=>lights(true,c);return b}))}
+ for(const b of $('colors').children)b.setAttribute('aria-pressed',b.dataset.c===d.colors)};
+const lights=async(on,colors)=>{$('disco').disabled=true;try{const r=await fetch('/disco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on,colors})});const d=await r.json();if(d.choices.length||!d.on)show({...party,...d,choices:d.choices&&d.choices.length?d.choices:party.choices});if(d.reply)say(d.reply)}catch(e){say("That didn't work, try again")}$('disco').disabled=false};
+const peek=async()=>{try{const r=await fetch('/disco');if(r.ok)show(await r.json())}catch(e){}};
+$('disco').onclick=()=>lights(!party.on,'');peek();setInterval(peek,5000);
+songs();refresh();setInterval(refresh,2000);setInterval(songs,60000);
+</script></body></html>
