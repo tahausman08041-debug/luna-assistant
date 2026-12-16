@@ -165,6 +165,20 @@ def live(message=""):
         facts.append(f"studied {round(pet_study.studied(n.date()) / 60)} minutes today")
     except Exception:
         pass
+    try:
+        import pet_gym
+        gy = pet_gym.live()
+        if gy and re.search(r"\b(gym|workout|train|exercise|weight|muscle|protein|lift)\b", message, re.I):
+            facts.append(gy)
+    except Exception:
+        pass
+    try:
+        import pet_tests
+        t = pet_tests.live()
+        if t:
+            facts.append(t)
+    except Exception:
+        pass
     if plan:
         facts.append("planned: " + ", ".join(f"{datetime.fromtimestamp(p['at']).strftime('%I:%M %p').lstrip('0')} {p['command']}" for p in plan[:3]))
     if pet_guard.locked():

@@ -456,6 +456,29 @@ def test_sound():
     return "ok"
 
 
+@app.route("/voicemsg", methods=["POST"])
+def voicemsg():
+    """A voice message from the Luna app (via the Orange Pi): any audio in, played on Luna like a clip"""
+    data = request.get_data()
+    if not data or len(data) > 10 * 1024 * 1024:
+        return jsonify(ok=False, msg="too big or empty"), 400
+    os.makedirs("/tmp/petmusic", exist_ok=True)
+    src, out = "/tmp/petmusic/voicemsg_in", "/tmp/petmusic/voicemsg.pcm"
+    with open(src, "wb") as f:
+        f.write(data)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-ac", "1", "-ar", str(PCM_RATE),
+                        "-af", "highpass=f=160,loudnorm=I=-16:TP=-2", "-f", "s16le", out], capture_output=True, timeout=60)
+    if r.returncode != 0 or not os.path.getsize(out):
+        return jsonify(ok=False, msg="could not convert"), 400
+    with lock:
+        ticket = new_request()
+        queue.append({"link": out, "title": "Voice message", "raw": True})
+        state["msg"] = "Voice message"
+        state["test_level"] = 0
+    background(start_next, ticket)
+    return jsonify(ok=True, seconds=round(os.path.getsize(out) / 2 / PCM_RATE, 1))
+
+
 @app.route("/disco", methods=["GET", "POST"])
 def disco():
     """The disco button: passed on to the Orange Pi, which controls the bulbs"""

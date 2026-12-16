@@ -111,6 +111,20 @@ def when(t):
     return d.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
 
 
+def tests_list():
+    try:
+        import pet_tests
+        out = []
+        for t in pet_tests.upcoming(10):
+            d = date.fromisoformat(t[0])
+            day = "Today" if d == date.today() else "Tomorrow" if d == date.today() + timedelta(days=1) else d.strftime("%a %d %b").replace(" 0", " ")
+            ch = (" · ch " + t[3]) if t[3] and t[3][0].isdigit() else (" · " + t[3] if t[3] else "")
+            out.append({"day": day, "test": t[1], "subject": t[2], "more": ch.replace(" · ", "", 1) if ch else ""})
+        return out
+    except Exception:
+        return []
+
+
 @dash.route("/luna/data")
 def data():
     if not logged_in():
@@ -138,6 +152,7 @@ def data():
         autos=[{"text": f"{pet_habits.NAMES[a['thing']]} {a['action']} at {pet_habits.clock(a['minute'])} "
                          f"{'on school days' if a['days'] == 'week' else 'every day'}"} for a in h.get("autos", [])],
         habits=[pet_habits.describe(p) for p in pet_habits.found_cache.get("list", [])[:3]],
+        tests=tests_list(),
         pushes=sent, events=[{"at": when(e["at"]), "text": e["text"]} for e in events], chat=talk,
         now=datetime.now().strftime("%A %I:%M %p").replace(" 0", " "))
 
@@ -358,6 +373,29 @@ def music():
     return jsonify(now=now, songs=music_cache["songs"], surahs=music_cache["surahs"], disco=bool(pet_disco.disco.get("on")), palettes=list(pet_disco.PALETTES))
 
 
+@dash.route("/luna/voice", methods=["POST"])
+def voice_message():
+    """A voice message recorded in the Luna app: played on Luna's speaker (Dany converts it)"""
+    if not logged_in():
+        return jsonify(login=True), 401
+    import requests
+    data = request.get_data()
+    if len(data) < 2000:
+        return jsonify(ok=False, msg="That was too short."), 400
+    try:
+        r = requests.post(MUSIC + "/voicemsg", data=data, timeout=60)
+        j = r.json()
+    except (requests.RequestException, ValueError) as e:
+        print(f"[DASH ERROR] voice message {e!r}", flush=True)
+        return jsonify(ok=False, msg="The speaker isn't answering.")
+    if j.get("ok"):
+        import pet_journal
+        pet_journal.write(f"Alex sent a {j.get('seconds', '?')} second voice message from the app, you played it in the room")
+        with lock:
+            chats.append({"at": datetime.now().strftime("%H:%M"), "you": f"🎙 Voice message ({j.get('seconds', '?')} s)", "luna": "Playing it in your room now."})
+    return jsonify(ok=bool(j.get("ok")), msg="Playing it in your room now." if j.get("ok") else "Couldn't play it.")
+
+
 @dash.route("/luna/chat", methods=["POST"])
 def chat():
     if not logged_in():
@@ -533,6 +571,8 @@ ul{list-style:none;margin:0;padding:0}li{padding:10px 4px;border-bottom:1.5px da
 .mlist li{padding:0;border:0}.mlist button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;background:var(--panel);border:2px solid var(--line);color:var(--ink);border-radius:16px;padding:12px 14px;margin-bottom:6px;font:inherit}.mlist button span{color:var(--soft);font-size:13px;flex:none}
 .disco{margin-top:10px}.disco>button{width:100%;min-height:46px;border-radius:18px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600}.disco>button.on{background:var(--red);border-color:var(--red);color:#fff}
 .pal{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}.pal button{flex:none;border:1.5px solid var(--line);background:none;color:var(--soft);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;text-transform:capitalize}
+.tests .tt{font-family:Doto,monospace;font-weight:900;color:var(--red);margin-left:6px}.tests .tm{display:block;color:var(--soft);font-size:13px}
+.vm{width:100%;margin-top:10px;min-height:52px;border-radius:20px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;user-select:none;-webkit-user-select:none;touch-action:none}.vm.on{background:var(--red);border-color:var(--red);color:#fff}
 .tab[data-tab=chat] #log{max-height:calc(100vh - 330px);min-height:260px}
 #login{max-width:340px;margin:18vh auto;padding:28px;border:2px solid var(--ink);border-radius:28px;background:var(--panel);text-align:center}#login h1{font-family:Doto,monospace;font-weight:900;font-size:44px;margin:0}#why{color:var(--red)}
 """)
@@ -580,10 +620,12 @@ BODY = r"""
 <div class="tab" data-tab="chat" hidden>
 <section class="box chatbox"><h2>Chat with Luna</h2><div id="log" aria-live="polite"></div>
 <form class="row" onsubmit="return send(event)"><input id="msg" type="text" autocomplete="off" placeholder="Message Luna" aria-label="Message Luna"><button>Send</button></form>
+<button type="button" id="vm" class="vm" hidden>🎙 Hold to send a voice message to your room</button>
 <div class="opts"><label><input type="checkbox" id="speak"> Say her answer in my room</label><label><input type="checkbox" id="announce"> Announce my message in my room</label></div></section>
 </div>
 <div class="tab" data-tab="study" hidden>
 <section class="box"><h2>Study</h2><p class="sum"><b id="today">0</b> min today, <b id="week">0</b> min this week</p><div id="study" class="week"></div></section>
+<section class="box"><h2>Upcoming tests</h2><ul id="tests" class="tests"></ul></section>
 <section class="box"><h2>Start</h2><div class="quick grid" id="studyquick"></div></section>
 </div>
 <div class="tab" data-tab="music" hidden>
@@ -630,7 +672,7 @@ JS = r"""
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const QUICK=["Cozy mode","Bright mode","Good night","Turn off all the lights","What's the weather?","Give me a report"];
-const SQUICK=["Focus mode","Study for 1 hour","Stop studying","How much did I study today?","Quiz me on physics"];
+const SQUICK=["Focus mode","What is my test tomorrow?","Study for 1 hour","Stop studying","How much did I study today?","When are the pre-boards?"];
 const qb=a=>a.map(q=>'<button type="button" data-q="'+esc(q)+'">'+esc(q)+'</button>').join("");
 $("quick").innerHTML=qb(QUICK);$("studyquick").innerHTML=qb(SQUICK);
 document.querySelectorAll(".quick").forEach(el=>el.onclick=e=>{const q=e.target.closest("button");if(q&&q.dataset.q){go("chat");$("msg").value=q.dataset.q;send()}});
@@ -669,6 +711,11 @@ $("ablist").onclick=async e=>{const t=e.target.closest(".abt");if(t){t.parentNod
  const r=await fetch("/luna/feature",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.name,on:f.on})});if(!r.ok){f.on=!f.on;drawAb()}};
 if((localStorage.getItem("lunaTab")||"")=="abilities")abilities();
 try{go(localStorage.getItem("lunaStart")||localStorage.getItem("lunaTab")||"home")}catch(e){go("home")}
+if(window.LunaApp&&window.LunaApp.recStart){const vm=$("vm");vm.hidden=false;let down=false;
+ const start=e=>{e.preventDefault();if(down)return;down=true;vm.classList.add("on");vm.textContent="Recording… let go to send";window.LunaApp.recStart()};
+ const stop=e=>{e.preventDefault();if(!down)return;down=false;vm.classList.remove("on");vm.textContent="Sending…";window.LunaApp.recStop()};
+ vm.addEventListener("touchstart",start);vm.addEventListener("touchend",stop);vm.addEventListener("mousedown",start);vm.addEventListener("mouseup",stop)}
+window.voiceSent=(ok,msg)=>{$("vm").textContent=(ok?"✓ ":"✗ ")+(msg||"");setTimeout(()=>{$("vm").textContent="🎙 Hold to send a voice message to your room"},3500);chatLen=-1;load()};
 if(window.LunaApp){const A=window.LunaApp;$("appset").hidden=false;
  const sw=(id,v)=>{$(id).classList.toggle("on",v);$(id).setAttribute("aria-checked",v)};
  sw("s_notif",A.notifications());sw("s_awake",A.keepAwake());$("s_ver").textContent="Luna app version "+A.version();
@@ -694,6 +741,7 @@ async function load(){const r=await fetch("/luna/data");if(r.status==401){$("app
  $("today").textContent=d.study.today;$("week").textContent=d.study.week;
  $("study").innerHTML=d.study.days.map(x=>'<div class="d" style="--v:'+Math.min(1,x.min/120).toFixed(2)+'" title="'+x.min+' min"><i></i><span>'+esc(x.day)+'</span></div>').join("");
  const li=(a,f,e)=>a.length?a.map(f).join(""):'<li class="empty">'+e+'</li>';
+ $("tests").innerHTML=li(d.tests||[],t=>'<li><span class="when">'+esc(t.day)+'</span><b>'+esc(t.subject)+'</b> <span class="tt">'+esc(t.test)+'</span>'+(t.more?'<span class="tm">'+esc(t.more)+'</span>':'')+'</li>',"No tests coming up.");
  $("items").innerHTML=li(d.items,i=>'<li><span class="when">'+esc(i.at)+'</span>'+esc(i.kind[0].toUpperCase()+i.kind.slice(1))+(i.text?": "+esc(i.text):"")+'</li>',"Nothing planned.");
  $("notes").innerHTML=li(d.notes,n=>'<li><span class="when">'+esc(n.at)+'</span>'+esc(n.text)+'</li>',"No notes yet. Say: note, buy batteries.");
  const L=Object.entries(d.lists);$("lists").innerHTML=L.length?L.map(([k,v])=>'<p><b>'+esc(k)+'</b></p><ul>'+v.map(x=>'<li>'+esc(typeof x=="object"?x.text:x)+'</li>').join("")+'</ul>').join(""):'<p class="empty">No lists yet.</p>';

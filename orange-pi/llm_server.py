@@ -673,6 +673,15 @@ def voice_reply(message):
     habit = pet_habits.handle(message)
     if habit:
         return habit, "habits"
+    test = pet_tests.handle(message)
+    if test:
+        return test, "tests"
+    gym = pet_gym.handle(message)
+    if gym:
+        return gym, "gym"
+    diary = pet_diary.handle(message)
+    if diary:
+        return diary, "diary"
     follow = pet_followup.handle(message)
     if follow:
         return follow, "followup"
@@ -1200,6 +1209,12 @@ pet_habits.setup(pet_panel.enabled, routine_switch, ha_state)
 import pet_agent
 import pet_followup
 pet_followup.setup(pet_panel.enabled)
+import pet_tests
+pet_tests.setup(pet_panel.enabled)
+import pet_gym
+pet_gym.setup(pet_panel.enabled)
+import pet_diary
+pet_diary.setup(pet_panel.enabled, pet_panel.voice_model, VOICE_OPTIONS)
 pet_agent.setup(pet_panel.enabled, lambda c: one_reply(c)[0], MAY_DO, pet_panel.voice_model, VOICE_OPTIONS)
 pet_phonewatch.setup(ha_state, pet_panel.enabled)
 pet_power.setup(lambda: pet_panel.enabled("power_back"))

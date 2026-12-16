@@ -1,5 +1,7 @@
 # Luna 🌙 — a local voice assistant that lives on your desk
 
+<p align="center"><img src="docs/app-home.jpg" width="260" alt="The Luna app: home"> <img src="docs/app-music.jpg" width="260" alt="The Luna app: music"></p>
+
 Luna is a small desk robot you talk to, like a home-made Jarvis. You say **"Hey Luna"**, she answers with her own voice, switches your room's lights and fan, keeps alarms and timers, helps you study, plays music, guards your room while you're out, and learns your habits.
 
 **Everything runs at home.** No cloud AI, no subscriptions: speech recognition, the AI brain and the voice all run on a small computer in your house. Luna only goes online to look things up.
@@ -15,6 +17,7 @@ Luna is a small desk robot you talk to, like a home-made Jarvis. You say **"Hey 
 - Knows your voice: your voice alone unlocks the room
 - Web answers (Wikipedia + search), maths, unit conversion, dictionary, school science facts
 - Follows up: "I have a physics test tomorrow" → next day "How did the physics test go?"
+- Daily diary: "what did I do yesterday?"
 
 **Your room** (through Home Assistant)
 - Lights, fan, smart bulbs (colours, brightness), LED strip
@@ -27,12 +30,16 @@ Luna is a small desk robot you talk to, like a home-made Jarvis. You say **"Hey 
 
 **Security**
 - "I'm leaving" locks the room: switches pressed by anyone else flip back, Luna asks "who's there?", visitors need a secret code (or your voice)
-- Knock detection: tells you (or your phone) when someone knocks
+- Knock detection: tells you and your phone when someone knocks (door thuds, not claps)
+- Backup brain: alarms still ring if the server or WiFi is down
+- Night light: a dim warm glow when you get up at night
 - Laptop lock when you leave, alerts if someone uses it
 
 **Study**
 - Pomodoro study sessions with study lights, phone Do Not Disturb, prayer-time pauses, eye and water breaks
 - Class 10 textbook lookups and quizzes, weekly study report
+- Your test schedule: "what's my test tomorrow?", a reminder the evening before
+- Gym log: "I did legs today", "what should I train today?"
 
 **Daily life**
 - Timers, alarms, reminders, lists, notes; sunrise wake-up alarm with birds
@@ -40,7 +47,8 @@ Luna is a small desk robot you talk to, like a home-made Jarvis. You say **"Hey 
 - Morning report and night report
 
 **The Luna app** (Android)
-- Chat, room tiles, music player, study stats, notes, abilities (switch any feature on/off), colour themes
+- Chat, room tiles, music player, study stats and tests, notes, abilities (switch any feature on/off), colour themes
+- Hold-to-talk voice messages that play in your room
 - Notifications from Luna, instant, on your home WiFi
 - Updates itself
 
